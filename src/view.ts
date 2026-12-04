@@ -10,7 +10,7 @@ export class ChurnView extends ItemView {
 	getDisplayText(): string { return this.owner.manifest.name; }
 	getIcon(): string { return 'activity'; }
 	async onOpen(): Promise<void> { this.render(); await Promise.resolve(); }
-	async onClose(): Promise<void> { await Promise.resolve(); }
+	async onClose(): Promise<void> { this.contentEl.empty(); await Promise.resolve(); }
 	render(): void {
 		const el = this.contentEl;
 		// A poll redraws the view. Keep the scroll position and the expanded history.

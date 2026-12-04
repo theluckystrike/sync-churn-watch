@@ -87,7 +87,17 @@ export default class SyncChurnWatchPlugin extends Plugin {
 		return this.stopping;
 	}
 	private clearPoll(): void { if (this.timer !== null) window.clearInterval(this.timer); this.timer = null; }
-	onunload(): void { this.unloaded = true; this.queueRedraw.cancel(); this.clearPoll(); this.watch?.dispose(); resetPro(); }
+	onunload(): void {
+		this.unloaded = true;
+		this.queueRedraw.cancel();
+		this.clearPoll();
+		this.watch?.dispose();
+		this.notices.clear();
+		this.pro = null;
+		this.status = null;
+		this.settingTab = null;
+		resetPro();
+	}
 	redraw(): void {
 		this.status?.setText(this.watch?.active ? 'Churn watch: on · click to stop' : 'Churn watch: off · click to start');
 		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_ID)) if (leaf.view instanceof ChurnView) leaf.view.render();

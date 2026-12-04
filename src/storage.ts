@@ -7,9 +7,9 @@ export function savedSessions(value: unknown): Session[] {
 		if (!entry || typeof entry !== 'object') continue;
 		const s = entry as Partial<Session>;
 		if (typeof s.started !== 'number' || !Number.isFinite(s.started) || typeof s.stopped !== 'number' || !Number.isFinite(s.stopped) || s.stopped < s.started || !Array.isArray(s.rows)) continue;
-		const rows = s.rows.filter((r: Row) => r && typeof r.path === 'string' && typeof r.name === 'string' && ['settings', 'vault'].includes(r.group) && Number.isInteger(r.writes) && r.writes >= 0 && Number.isFinite(r.bytes) && r.bytes >= 0);
+		const rows = s.rows.filter((r: Row) => r && typeof r.path === 'string' && r.path.length > 0 && typeof r.name === 'string' && ['settings', 'vault'].includes(r.group) && Number.isInteger(r.writes) && r.writes >= 0 && Number.isFinite(r.bytes) && r.bytes >= 0);
 		const days: Record<string, number> = {};
-		if (s.days && typeof s.days === 'object') for (const [day, n] of Object.entries(s.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isInteger(n) && n >= 0) days[day] = n;
+		if (s.days && typeof s.days === 'object' && !Array.isArray(s.days)) for (const [day, n] of Object.entries(s.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isInteger(n) && n >= 0) days[day] = n;
 		result.push({ started: s.started, stopped: s.stopped, rows, days });
 	}
 	return result;

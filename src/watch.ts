@@ -12,7 +12,10 @@ export const POLL_MS = 10_000;
 export const CORE_FILES = ['workspace.json', 'workspace-mobile.json', 'app.json', 'appearance.json'];
 
 export function rate(row: Row, session: Session, now: number): number {
-	return Math.round(row.writes * 3_600_000 / Math.max(1000, (session.stopped ?? now) - session.started) * 10) / 10;
+	const writes = Number.isFinite(row.writes) ? Math.max(0, row.writes) : 0;
+	const end = session.stopped ?? now;
+	const elapsed = Number.isFinite(end) && Number.isFinite(session.started) ? Math.max(1000, end - session.started) : 1000;
+	return Math.round(writes * 3_600_000 / elapsed * 10) / 10;
 }
 export function sortedRows(rows: Row[]): Row[] {
 	return [...rows].sort((a, b) => b.writes - a.writes || a.path.localeCompare(b.path));
@@ -24,15 +27,24 @@ export function markdown(session: Session | null, now: number): string {
 }
 export function exclusionFolders(session: Session | null): string[] {
 	return [...new Set(sortedRows(session?.rows ?? []).filter((r) => r.writes > 0).slice(0, 5)
-		.map((r) => r.path.includes('/') ? r.path.slice(0, r.path.lastIndexOf('/')) : '').filter(Boolean))];
+		.map((r) => {
+			const norm = r.path.replace(/\\/g, '/');
+			return norm.includes('/') ? norm.slice(0, norm.lastIndexOf('/')) : '';
+		}).filter(Boolean))];
 }
 export function dailyHistory(history: Session[]): [string, number][] {
+	if (!Array.isArray(history)) return [];
 	const days = new Map<string, number>();
-	for (const s of history) for (const [day, count] of Object.entries(s.days)) days.set(day, (days.get(day) ?? 0) + count);
+	for (const s of history) {
+		if (!s || !s.days || typeof s.days !== 'object') continue;
+		for (const [day, count] of Object.entries(s.days)) {
+			if (Number.isFinite(count) && count >= 0) days.set(day, (days.get(day) ?? 0) + count);
+		}
+	}
 	return [...days].sort(([a], [b]) => a.localeCompare(b));
 }
 function localDay(now: number): string {
-	const d = new Date(now);
+	const d = new Date(Number.isFinite(now) ? now : Date.now());
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -69,11 +81,13 @@ export class Watch {
 		return this.session;
 	}
 	/** Cancels pending observations. Unload does not write an unfinished session. */
-	dispose(): void { this.active = false; this.starting = false; this.generation++; }
+	dispose(): void { this.active = false; this.starting = false; this.generation++; this.mtimes.clear(); this.names.clear(); }
 	observe(path: string, name: string, group: Group, bytes: number, now = this.clock()): void {
-		if (!this.active || !this.session || path === `${this.ownDir}/data.json`) return;
-		let row = this.session.rows.find((r) => r.path === path);
-		if (!row) { row = { path, name, group, writes: 0, bytes: 0 }; this.session.rows.push(row); }
+		if (!this.active || !this.session || typeof path !== 'string' || !path) return;
+		const normPath = path.replace(/\\/g, '/');
+		if (normPath === `${this.ownDir}/data.json`) return;
+		let row = this.session.rows.find((r) => r.path === normPath);
+		if (!row) { row = { path: normPath, name: typeof name === 'string' && name ? name : normPath, group, writes: 0, bytes: 0 }; this.session.rows.push(row); }
 		row.writes++; row.bytes += Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
 		const day = localDay(now); this.session.days[day] = (this.session.days[day] ?? 0) + 1;
 		this.wrote(row, now); this.changed();
@@ -92,7 +106,10 @@ export class Watch {
 		try {
 			const { folders } = await this.adapter.list(`${this.configDir}/plugins`);
 			if (!current()) return;
-			for (const dir of folders) if (dir !== this.ownDir) paths.push(`${dir}/data.json`);
+			for (const dir of folders) {
+				const normDir = dir.replace(/\\/g, '/');
+				if (normDir !== this.ownDir) paths.push(`${normDir}/data.json`);
+			}
 		} catch { /* A vault can have no community plugin folder. */ }
 		for (const path of paths) {
 			if (!current()) return;
@@ -109,7 +126,8 @@ export class Watch {
 				name = path.endsWith('/data.json') ? path.split('/').slice(-2, -1)[0]! : path.slice(path.lastIndexOf('/') + 1);
 				if (path.endsWith('/data.json')) {
 					try {
-						const manifest: unknown = JSON.parse(await this.adapter.read(`${path.slice(0, -9)}manifest.json`));
+						const raw = (await this.adapter.read(`${path.slice(0, -9)}manifest.json`)).replace(/^\uFEFF/, '');
+						const manifest: unknown = JSON.parse(raw);
 						if (manifest && typeof manifest === 'object' && 'name' in manifest && typeof manifest.name === 'string' && manifest.name.trim()) name = manifest.name;
 					} catch { /* A missing or invalid manifest uses the folder name. */ }
 				}

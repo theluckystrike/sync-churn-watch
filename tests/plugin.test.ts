@@ -62,7 +62,15 @@ describe('plugin lifecycle and Pro', () => {
 	});
 	it('rejects bad sessions and keeps valid rows', () => {
 		expect(savedSessions([null, { started: NaN }, { started: 2, stopped: 1, rows: [] }])).toEqual([]);
-		expect(savedSessions([{ started: 0, stopped: 100, rows: [null, { path: 'A', name: 'A', group: 'vault', writes: 1, bytes: 2 }], days: { bad: 1, '2026-10-12': 3 } }])[0]).toEqual({ started: 0, stopped: 100, rows: [{ path: 'A', name: 'A', group: 'vault', writes: 1, bytes: 2 }], days: { '2026-10-12': 3 } });
+		expect(savedSessions([{ started: 0, stopped: 100, rows: [null, { path: '', name: 'Empty', group: 'vault', writes: 1, bytes: 2 }, { path: 'A', name: 'A', group: 'vault', writes: 1, bytes: 2 }], days: { bad: 1, '2026-10-12': 3 } }])[0]).toEqual({ started: 0, stopped: 100, rows: [{ path: 'A', name: 'A', group: 'vault', writes: 1, bytes: 2 }], days: { '2026-10-12': 3 } });
+		expect(savedSessions([{ started: 0, stopped: 100, rows: [], days: [] }])[0]).toEqual({ started: 0, stopped: 100, rows: [], days: {} });
 	});
 	it('uses the reference sponsor terms', () => { expect(SPONSORS).toMatchObject({ clientId: 'Ov23lic5UPGPZqhBlBGg', minMonthlyUsd: 5, oneTimeUsd: 15, oneTimeMonths: 0 }); });
+	it('clears pro reference on unload', () => {
+		const { p } = plugin(true);
+		p.pro = { isPro: () => true } as never;
+		p.onunload();
+		expect(p.pro).toBeNull();
+		expect(isPro()).toBe(false);
+	});
 });

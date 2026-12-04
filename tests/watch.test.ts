@@ -101,3 +101,29 @@ describe('stop while a new start waits for an old scan', () => {
 		expect(f.watch.active).toBe(false); expect(f.watch.starting).toBe(false); expect(f.watch.session).toBe(first);
 	});
 });
+
+describe('defensive edge cases', () => {
+	it('handles NaN and non-finite inputs in rate and dailyHistory', () => {
+		const session = { started: 0, stopped: null, rows: [], days: { '2026-10-11': Number.NaN, '2026-10-12': 2 } };
+		expect(rate({ path: 'a.md', name: 'a.md', group: 'vault', writes: Number.NaN, bytes: 0 }, session, Number.NaN)).toBe(0);
+		expect(rate({ path: 'a.md', name: 'a.md', group: 'vault', writes: 1, bytes: 0 }, session, Number.NaN)).toBe(3600);
+		expect(dailyHistory(null as unknown as never)).toEqual([]);
+		expect(dailyHistory([session])).toEqual([['2026-10-12', 2]]);
+	});
+	it('normalizes Windows paths in exclusionFolders and observe own-data exclusion', async () => {
+		const f = fixture();
+		await f.watch.start();
+		f.watch.observe('.obsidian\\plugins\\sync-churn-watch\\data.json', 'own', 'vault', 10);
+		f.watch.observe('Notes\\Sub\\a.md', 'Notes\\Sub\\a.md', 'vault', 50);
+		expect(f.watch.session!.rows).toHaveLength(1);
+		expect(f.watch.session!.rows[0]!.path).toBe('Notes/Sub/a.md');
+		expect(exclusionFolders(f.watch.session)).toEqual(['Notes/Sub']);
+	});
+	it('parses plugin manifest.json with a leading UTF-8 BOM', async () => {
+		const f = fixture();
+		f.put(path, 0);
+		f.manifests.set('.obsidian/plugins/test/manifest.json', '\uFEFF{"name":"BOM Plugin"}');
+		await f.watch.start();
+		expect(f.watch.session!.rows[0]!.name).toBe('BOM Plugin');
+	});
+});
