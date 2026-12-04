@@ -25,7 +25,24 @@ export class SyncChurnWatchSettingTab extends PluginSettingTab {
 			{ name: 'Write rate notices (Pro)', desc: 'Show one notice per file per session above the threshold. Rates use at least one minute.', control: { type: 'toggle', key: 'alerts', defaultValue: false, disabled: () => !isPro() } },
 			{ name: 'Writes per hour threshold (Pro)', desc: 'From 1 to 100,000. Changes are saved when you stop a session.', control: { type: 'number', key: 'threshold', defaultValue: 120, disabled: () => !isPro(), validate: (n) => Number.isFinite(n) && n >= 1 && n <= 100_000 ? undefined : 'Use a number from 1 to 100,000.' } },
 			{ name: 'Local storage', desc: 'Session data and changes to these controls are saved only when a session stops. An unfinished session is lost on unload.' },
-			{ name: 'Pro catalog value', visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'sync-churn-watch', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.owner.pro || proNoticeKind(this.owner.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'sync-churn-watch',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Saved session history with a daily write-activity chart',
+							'Custom writes-per-hour threshold with per-file write rate notices',
+							'Folder breakdown list to review noisy paths for Sync exclusions',
+						],
+					});
+				},
+			},
+			...(this.owner.pro ? sponsorsSettingItems(this.owner.pro, PRO_UI) : []),
 		];
 	}
 	setControlValue(key: string, value: unknown): void {
